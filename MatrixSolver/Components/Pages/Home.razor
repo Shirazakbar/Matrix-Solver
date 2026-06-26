@@ -1,0 +1,287 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@using MatrixSolver.Components.Services
+
+<PageTitle>Matrix Solver</PageTitle>
+
+<div class="solver-shell">
+    <section class="hero">
+        <h1>Matrix Solver</h1>
+        <p>Choose the dimensions, fill in each matrix, pick an operation, and follow every calculation step.</p>
+    </section>
+
+    <div class="controls-card">
+        <div class="control-group">
+            <label>
+                First matrix rows
+                <input type="number" min="1" max="4" @bind="firstRows" @bind:after="ResizeFirstMatrix" />
+            </label>
+            <label>
+                First matrix columns
+                <input type="number" min="1" max="4" @bind="firstCols" @bind:after="ResizeFirstMatrix" />
+            </label>
+        </div>
+
+        <div class="control-group">
+            <label>
+                Second matrix rows
+                <input type="number" min="1" max="4" @bind="secondRows" @bind:after="ResizeSecondMatrix" />
+            </label>
+            <label>
+                Second matrix columns
+                <input type="number" min="1" max="4" @bind="secondCols" @bind:after="ResizeSecondMatrix" />
+            </label>
+        </div>
+
+        <div class="control-group">
+            <label>
+                Operation
+                <select @bind="selectedOperation">
+                    <option value="add">Add</option>
+                    <option value="subtract">Subtract</option>
+                    <option value="multiply">Multiply</option>
+                    <option value="transpose">Transpose first matrix</option>
+                </select>
+            </label>
+            <button type="button" class="solve-button" @onclick="Solve">Solve</button>
+        </div>
+    </div>
+
+    <div class="matrix-layout">
+        <section class="matrix-card">
+            <h2>Matrix A</h2>
+            <div class="matrix-grid">
+                @for (var row = 0; row < firstRows; row++)
+                {
+                    <div class="matrix-row">
+                        @for (var col = 0; col < firstCols; col++)
+                        {
+                            <input type="number" value="@GetMatrixValue(firstMatrix, row, col)" @onchange="e => SetMatrixValue(firstMatrix, row, col, e)" />
+                        }
+                    </div>
+                }
+            </div>
+        </section>
+
+        <section class="matrix-card">
+            <h2>Matrix B</h2>
+            <div class="matrix-grid">
+                @for (var row = 0; row < secondRows; row++)
+                {
+                    <div class="matrix-row">
+                        @for (var col = 0; col < secondCols; col++)
+                        {
+                            <input type="number" value="@GetMatrixValue(secondMatrix, row, col)" @onchange="e => SetMatrixValue(secondMatrix, row, col, e)" />
+                        }
+                    </div>
+                }
+            </div>
+        </section>
+    </div>
+
+    @if (lastResult is not null)
+    {
+        <section class="result-card">
+            <h2>Result</h2>
+            <p class="@(lastResult.Success ? "success" : "error")">@lastResult.Message</p>
+
+            @if (lastResult.Result is not null)
+            {
+                <div class="matrix-grid">
+                    @for (var row = 0; row < lastResult.ResultRows; row++)
+                    {
+                        <div class="matrix-row">
+                            @for (var col = 0; col < lastResult.ResultCols; col++)
+                            {
+                                <div class="result-cell">@lastResult.Result[row, col]</div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+
+            @if (lastResult.Steps.Count > 0)
+            {
+                <h3>Step-by-step</h3>
+                <ol class="steps-list">
+                    @foreach (var step in lastResult.Steps)
+                    {
+                        <li>@step</li>
+                    }
+                </ol>
+            }
+        </section>
+    }
+</div>
+
+<style>
+    .solver-shell {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+    }
+
+    .hero {
+        background: linear-gradient(135deg, #2f6fed, #4d1d8f);
+        color: white;
+        padding: 1.5rem;
+        border-radius: 1rem;
+    }
+
+    .controls-card,
+    .matrix-card,
+    .result-card {
+        background: white;
+        border-radius: 1rem;
+        padding: 1rem 1.25rem;
+        box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    .control-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        align-items: end;
+        margin-bottom: 0.75rem;
+    }
+
+    label {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        font-weight: 600;
+    }
+
+    input,
+    select,
+    button {
+        border: 1px solid #cbd5e1;
+        border-radius: 0.5rem;
+        padding: 0.6rem 0.75rem;
+        font-size: 1rem;
+    }
+
+    .solve-button {
+        background: #2f6fed;
+        color: white;
+        border: none;
+        cursor: pointer;
+        min-width: 110px;
+    }
+
+    .matrix-layout {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 1rem;
+    }
+
+    .matrix-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+    }
+
+    .matrix-row {
+        display: grid;
+        gap: 0.5rem;
+        grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
+    }
+
+    .result-cell {
+        min-height: 2.8rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.45rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f8fafc;
+        font-weight: 700;
+    }
+
+    .success {
+        color: #15803d;
+        font-weight: 700;
+    }
+
+    .error {
+        color: #be123c;
+        font-weight: 700;
+    }
+
+    .steps-list {
+        padding-left: 1.2rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+    }
+</style>
+
+@code {
+    [Inject]
+    private MatrixCalculatorService MatrixCalculatorService { get; set; } = default!;
+
+    private int firstRows = 2;
+    private int firstCols = 2;
+    private int secondRows = 2;
+    private int secondCols = 2;
+    private string selectedOperation = "add";
+    private int[,] firstMatrix = new int[2, 2] { { 1, 2 }, { 3, 4 } };
+    private int[,] secondMatrix = new int[2, 2] { { 5, 6 }, { 7, 8 } };
+    private MatrixCalculationResult? lastResult;
+
+    private void ResizeFirstMatrix()
+    {
+        firstMatrix = ResizeMatrix(firstMatrix, firstRows, firstCols);
+    }
+
+    private void ResizeSecondMatrix()
+    {
+        secondMatrix = ResizeMatrix(secondMatrix, secondRows, secondCols);
+    }
+
+    private int[,] ResizeMatrix(int[,] source, int rows, int cols)
+    {
+        var resized = new int[rows, cols];
+        var maxRows = Math.Min(rows, source.GetLength(0));
+        var maxCols = Math.Min(cols, source.GetLength(1));
+
+        for (var row = 0; row < maxRows; row++)
+        {
+            for (var col = 0; col < maxCols; col++)
+            {
+                resized[row, col] = source[row, col];
+            }
+        }
+
+        return resized;
+    }
+
+    private int GetMatrixValue(int[,] matrix, int row, int col)
+    {
+        if (row < 0 || row >= matrix.GetLength(0) || col < 0 || col >= matrix.GetLength(1))
+        {
+            return 0;
+        }
+
+        return matrix[row, col];
+    }
+
+    private void SetMatrixValue(int[,] matrix, int row, int col, ChangeEventArgs? args)
+    {
+        if (row < 0 || row >= matrix.GetLength(0) || col < 0 || col >= matrix.GetLength(1))
+        {
+            return;
+        }
+
+        if (int.TryParse(args?.Value?.ToString(), out var value))
+        {
+            matrix[row, col] = value;
+        }
+    }
+
+    private void Solve()
+    {
+        lastResult = MatrixCalculatorService.Calculate(firstMatrix, firstRows, firstCols, secondMatrix, secondRows, secondCols, selectedOperation);
+    }
+}
